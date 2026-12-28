@@ -105,12 +105,16 @@ class Commands(unittest.TestCase):
                 'psql -c "DROP TABLE users"',
                 'psql -c "DELETE FROM users;" && echo done',
                 'psql -c "DELETE FROM users"',
+                "psql -c 'DELETE FROM \"users\";'",
+                'psql -c "DELETE FROM \\"app\\".\\"users\\""',
+                "mysql -e 'DELETE FROM `users`'",
                 """python -c "db.execute('DELETE FROM users')\"""",
                 "dd if=/dev/zero of=/dev/sda",
             ),
             allowed=(
                 'psql -c "DELETE FROM users WHERE id = 1;"',
                 'psql -c "DELETE FROM users WHERE id = 1"',
+                "psql -c 'DELETE FROM \"users\" WHERE id = 1'",
                 'psql -c "DELETE FROM users\nWHERE id = 1"',
             ),
         )

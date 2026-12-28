@@ -67,6 +67,9 @@ FORCE = option(r"--force|--force-with-lease|-[a-z]*f[a-z]*")
 # `main:other` and the log range `origin/main..HEAD` are something else.
 SHARED = r"""["']?([^\s:;&|]*:)?(refs/heads/|heads/)?(main|master)(?![\w./:-])"""
 
+# A table name, bare or quoted; the shell may need the quotes escaped.
+TABLE = r"""(\\?"[^"\\]+\\?"|\\?`[^`\\]+\\?`|\[[^\]]+\]|[^\s;"'`)\[\\.]+)"""
+
 CHECKS = [
     (DELETE_TREE, "Recursive delete of a drive, home or the current folder."),
     (
@@ -122,7 +125,7 @@ CHECKS = [
     # WHERE clause puts something between them. A line break is no end, since the
     # WHERE may follow on the next line.
     (
-        _p(r"DELETE\s+FROM\s+[^\s;\"')]+\s*[;\"')]"),
+        _p(r"DELETE\s+FROM\s+" + TABLE + r"(\." + TABLE + r")*\s*[;\"')]"),
         "DELETE without WHERE clause removes all rows.",
     ),
     # System-level danger
