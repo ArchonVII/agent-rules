@@ -40,4 +40,4 @@ It runs before a tool call and refuses:
 
 Forcing the removal of a Git worktree asks the owner in Claude and Antigravity. Codex can't ask from a hook, so there it is refused.
 
-It reads the text of a command and is not a sandbox. Codex web searches don't go through hooks, so nothing checks those. If the guard fails, the call is refused, with one gap: on Windows, Codex runs the command if Python itself can't start.
+It reads the text of a command and is not a sandbox. A force push that names no branch (`git push --force` alone) is not refused, because the text doesn't say which branch it hits. Codex web searches don't go through hooks, so nothing checks those. If the guard fails, the call is refused, with one gap: on Windows, Codex runs the command if Python itself can't start.

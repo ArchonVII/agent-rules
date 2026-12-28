@@ -39,60 +39,70 @@ DELETE_TREE = _p(
     + r"(\s|[;&|]|$)"
 )
 
+
+def option(names):
+    """An option anywhere in the rest of the segment: git, npm and docker all
+    accept options after the arguments, so order must not matter."""
+    return r"(?=" + SEG + r"\s[\"']?(" + names + r")([\"'\s;&|=)]|$))"
+
+
+# `git push`, with git's own options such as `-C <folder>` in between.
+# Each word can match in only one way, or a long command could hang the check.
+WORD = r"""("[^"]*"|'[^']*'|[^\s"'])+"""
+VALUED = r"(-c|--git-dir|--work-tree|--namespace)\s"
+GIT = (
+    r"""(?<![\w-])git(\.exe)?["']?\s+(("""
+    + VALUED
+    + r"\s*"
+    + WORD
+    + r"|(?!"
+    + VALUED
+    + r")-"
+    + WORD
+    + r")\s+)*"
+)
+PUSH = GIT + r"push\b"
+FORCE = option(r"--force|--force-with-lease|-[a-z]*f[a-z]*")
+# The shared branch as the target of a push. `fix/main`, `main-menu`, the source in
+# `main:other` and the log range `origin/main..HEAD` are something else.
+SHARED = r"""["']?([^\s:;&|]*:)?(refs/heads/|heads/)?(main|master)(?![\w./:-])"""
+
 CHECKS = [
     (DELETE_TREE, "Recursive delete of a drive, home or the current folder."),
-    # Git force-push to main/master. The branch must be named inside the pushing
-    # segment: `main` in a later `origin/main..HEAD` log range is a read, not a
-    # push target. Trailing `..` is likewise a range rather than a branch.
     (
-        _p(
-            r"git\s+push\s+"
-            + SEG
-            + r"(--force|-f\b)"
-            + SEG
-            + r"(^|[\s:/])(main|master)([^.]|$)"
-        ),
+        _p(PUSH + FORCE + SEG + r"\s" + SHARED),
+        "Force push to main/master destroys shared history.",
+    ),
+    # A leading `+` forces that one branch without any flag.
+    (
+        _p(PUSH + SEG + r"\s[\"']?\+([^\s:;&|]*:)?" + SHARED),
         "Force push to main/master destroys shared history.",
     ),
     # A refspec built from a substitution cannot be resolved here. Refuse, but say
     # that the target is unknown rather than asserting it is main.
     (
-        _p(r"git\s+push\s+" + SEG + r"(--force|-f\b)" + SEG + r"[$`]"),
+        _p(PUSH + FORCE + SEG + r"[$`]"),
         "Force push whose target the guard could not determine: the refspec is built from a substitution. Name the branch literally.",
     ),
     # Deleting the shared branch destroys it as thoroughly as force-pushing over
-    # it, and no delete form carries a force flag, so the checks above never see
-    # one. Three spellings reach the remote branch and one reaches the local.
+    # it. An empty source before the colon is the delete refspec; `HEAD:main` is
+    # an ordinary push.
     (
-        _p(
-            r"git\s+push\s+"
-            + SEG
-            + r"(--delete|-d\b)"
-            + SEG
-            + r"(^|[\s:/])(main|master)([^.]|$)"
-        ),
+        _p(PUSH + option(r"--delete|-[a-z]*d[a-z]*") + SEG + r"\s" + SHARED),
         "Deleting main/master on the remote destroys the shared branch.",
     ),
-    # An empty source before the colon is the delete refspec. `HEAD:main` is an
-    # ordinary push and keeps a name in front of the colon, so it is not this.
     (
-        _p(r"git\s+push\s+" + SEG + r"(^|\s):(main|master)([^.]|$)"),
+        _p(PUSH + SEG + r"\s[\"']?\+?:" + SHARED),
         "Pushing an empty source to main/master deletes the shared branch.",
     ),
     (
-        _p(
-            r"git\s+branch\s+"
-            + SEG
-            + r"(--delete|-[a-z]*d\b)"
-            + SEG
-            + r"(^|\s)(main|master)([^.]|$)"
-        ),
+        _p(GIT + r"branch\b" + option(r"--delete|-[a-z]*d[a-z]*") + SEG + r"\s" + SHARED),
         "Deleting the local main/master branch.",
     ),
     # A mirror push makes the remote match local refs exactly, so it deletes every
     # remote branch the local repository does not have, main included.
     (
-        _p(r"git\s+push\s+" + SEG + r"--mirror\b"),
+        _p(PUSH + option("--mirror")),
         "A mirror push deletes every remote branch missing locally, main included.",
     ),
     # Database destruction
@@ -112,18 +122,18 @@ CHECKS = [
         "DELETE without WHERE clause removes all rows.",
     ),
     # System-level danger
-    (_p(r"chmod\s+-R\s+777\b"), "Recursive 777 is a severe security vulnerability."),
+    (_p(r"chmod\b" + option("-R|--recursive") + SEG + r"\s0?777\b"), "Recursive 777 is a severe security vulnerability."),
     (_p(r"\bmkfs\."), "Filesystem formatting is irreversible."),
     (_p(r":\(\)\s*\{"), "Fork bomb detected."),
     (_p(r"\bdd\s+if="), "dd can overwrite entire disks."),
     # Docker
     (
-        _p(r"docker\s+system\s+prune\s+-a"),
+        _p(r"docker\s+system\s+prune\b" + option(r"--all|-[a-z]*a[a-z]*")),
         "docker system prune -a removes ALL unused images, containers, volumes.",
     ),
     # Global npm install
     (
-        _p(r"npm\s+install\s+(-g|--global)\b"),
+        _p(r"npm\s+(install|i|add)\b" + option("-g|--global")),
         "Global npm install affects system-wide packages. Prefer npx or local install.",
     ),
 ]
@@ -169,7 +179,8 @@ CHECKS_CREDENTIALS = [
 
 def verdict(command):
     """None to allow, or ("deny", reason)."""
-    lines = command.splitlines()
+    # A line that ends in an escape goes on into the next one.
+    lines = re.sub(r"(\\|(?<=\s)`)\r?\n", " ", command).splitlines()
     for pattern, message in CHECKS + CHECKS_CREDENTIALS:
         for line in lines:
             m = pattern.search(line)

@@ -61,6 +61,24 @@ class Commands(unittest.TestCase):
                 "git push origin :main",
                 "git branch -D main",
                 "git push --mirror origin",
+                "git push origin main --force",
+                "git push origin main -f 2>&1",
+                "git push origin main --force && echo done",
+                "git push -uf origin main",
+                "git push origin HEAD:main --force-with-lease",
+                "git push origin +main",
+                "git push origin +HEAD:refs/heads/main",
+                'git push origin "main" --force',
+                "git push origin $BRANCH --force",
+                "git -C ../repo push origin main --force",
+                'git -C "C:/my repo" push --force origin main',
+                "git -c push.default=simple push --force origin main",
+                "git --git-dir /x/.git push origin main --force",
+                "git push origin main \\\n  --force",
+                "bash -c 'git push origin main --force'",
+                "git push origin main --delete",
+                "git -C ../repo push origin :main",
+                "git branch main -D",
             ),
             allowed=(
                 "git push -q origin docs/x --force-with-lease && git log --oneline origin/main..HEAD",
@@ -68,6 +86,13 @@ class Commands(unittest.TestCase):
                 "git push --force-with-lease origin fix/my-lane",
                 "git push origin HEAD:main",
                 "git push --force origin fix/x\necho main",
+                "git push origin fix/x --force",
+                "git push --force origin fix/main main-menu",
+                "git push origin +fix/x",
+                "git push --follow-tags origin main",
+                "git push --no-force origin main",
+                "git push origin main; rm -f notes.txt",
+                "git -C ../repo push origin main",
             ),
         )
 
@@ -80,6 +105,27 @@ class Commands(unittest.TestCase):
                 "dd if=/dev/zero of=/dev/sda",
             ),
             allowed=('psql -c "DELETE FROM users WHERE id = 1;"',),
+        )
+
+    def test_option_order_does_not_matter(self):
+        self.check(
+            destructive.verdict,
+            refused=(
+                "chmod -R 777 /srv",
+                "chmod 777 -R /srv",
+                "docker system prune -a",
+                "docker system prune -f --all",
+                "docker system prune -af",
+                "npm install -g x",
+                "npm install x --global",
+                "npm i -g x",
+            ),
+            allowed=(
+                "chmod 777 x",
+                "docker system prune -f",
+                "npm install x",
+                "npm install && docker run -g x",
+            ),
         )
 
     def test_an_empty_secret(self):
