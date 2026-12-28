@@ -79,6 +79,7 @@ class Commands(unittest.TestCase):
                 "git push origin main --delete",
                 "git -C ../repo push origin :main",
                 "git branch main -D",
+                "git update-ref -d refs/heads/main",
             ),
             allowed=(
                 "git push -q origin docs/x --force-with-lease && git log --oneline origin/main..HEAD",
@@ -90,6 +91,7 @@ class Commands(unittest.TestCase):
                 "git push --force origin fix/main main-menu",
                 "git push origin +fix/x",
                 "git push --follow-tags origin main",
+                "git update-ref refs/heads/main HEAD",
                 "git push --no-force origin main",
                 "git push origin main; rm -f notes.txt",
                 "git -C ../repo push origin main",

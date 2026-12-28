@@ -99,6 +99,10 @@ CHECKS = [
         _p(GIT + r"branch\b" + option(r"--delete|-[a-z]*d[a-z]*") + SEG + r"\s" + SHARED),
         "Deleting the local main/master branch.",
     ),
+    (
+        _p(GIT + r"update-ref\b" + option("--delete|-d") + SEG + r"\s" + SHARED),
+        "Deleting the local main/master branch.",
+    ),
     # A mirror push makes the remote match local refs exactly, so it deletes every
     # remote branch the local repository does not have, main included.
     (
@@ -151,35 +155,31 @@ WRANGLER_MESSAGE = (
     "or redirect a file (npx wrangler secret put NAME < value.txt)."
 )
 
-# credentials.py reads the file names in a plain command. These also catch a
-# `cat` inside quotes or a nested shell.
+# credentials.py reads the file names in a plain command. These also catch a read
+# inside quotes, `$( )` or a nested shell. No `>` before the name: `cat > .env`
+# writes it.
+READS = r"""\b(bat|cat|get-content|head|less|tail)\s([^;&|>]*[\s/\\"'<])?"""
+NAME_ENDS = r"(?![\w.-])"
 CHECKS_CREDENTIALS = [
     (
-        _p(r"cat\s+.*\b(id_rsa|id_ed25519|id_ecdsa|id_dsa)\b"),
+        _p(READS + r"(id_rsa|id_ed25519|id_ecdsa|id_dsa)" + NAME_ENDS),
         "Reading SSH private key.",
     ),
     (
-        _p(r"cat\s+.*\.(pem|key)\b"),
+        _p(READS + r"""[^\s;&|>"']*\.(pem|key)""" + NAME_ENDS),
         "Reading potential private key file.",
     ),
     (
-        _p(r"cat\s+.*\b(credentials|\.npmrc|\.pypirc|\.netrc)\b"),
+        _p(
+            READS
+            + r"(credentials|\.npmrc|\.pypirc|\.netrc|application_default_credentials\.json)"
+            + NAME_ENDS
+        ),
         "Reading potential credential/secret file.",
     ),
-    # No `>` before the name: `cat > .env` writes it.
     (
-        _p(
-            r"""\bcat\s([^;&|>]*[\s/\\"'<])?(\.env(\.(?!(example|sample|template|dist)\b)\w+)?|\.dev\.vars)(?![\w.-])"""
-        ),
+        _p(READS + r"(\.env(\.(?!(example|sample|template|dist)\b)\w+)?|\.dev\.vars)" + NAME_ENDS),
         "Reading a project settings file that can hold keys.",
-    ),
-    (
-        _p(r"cat\s+.*\.aws/credentials\b"),
-        "Reading AWS credentials.",
-    ),
-    (
-        _p(r"cat\s+.*\.config/gcloud/application_default_credentials"),
-        "Reading GCP credentials.",
     ),
 ]
 
