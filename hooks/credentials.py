@@ -100,6 +100,8 @@ def file_verdict(path):
 
 
 def command_verdict(command, powershell=False):
+    # segments() drops redirections; `cat < file` prints the file like `cat file`.
+    command = re.sub(r"(?<!<)<(?![<(&])", " ", command)
     for words in segments(command, powershell):
         if isinstance(words, list) and program(words[0]) in PRINTERS:
             for word in words[1:]:

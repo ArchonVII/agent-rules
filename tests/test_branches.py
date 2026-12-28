@@ -127,6 +127,17 @@ class Parsing(unittest.TestCase):
         )
         self.assertEqual(list(M.find_deletions(cmd, "C:/r")), [])
 
+    def test_an_unquoted_heredoc_runs_what_it_quotes(self):
+        for body, kinds in (
+            ("$(git branch -D feat)", ["refuse"]),
+            ("docs: explain `git branch -D feat`", ["refuse"]),
+            ("docs: explain \\`git branch -D feat\\`", []),
+            ("$(date) then git branch -D feat", []),
+        ):
+            with self.subTest(body=body):
+                cmd = f"git commit -F - <<EOF\n{body}\nEOF\ngit log -1"
+                self.assertEqual([f[0] for f in M.find_deletions(cmd, "C:/r")], kinds)
+
     def test_spellings_of_a_deletion(self):
         cases = {
             "git push origin :feat": ("remote", "origin", "feat"),

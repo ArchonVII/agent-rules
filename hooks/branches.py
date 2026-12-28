@@ -88,6 +88,13 @@ PLAIN = "run it as its own plain command (`git branch -D <name>`, `git push orig
 # branch can mean the wrong repository was looked at.
 ELSEWHERE = "if it is already gone there is nothing to do, and if it is in another folder use `git -C <full path>`"
 
+HEREDOC = re.compile(
+    r"<<-?\s*(?P<quote>['\"]?)(?P<end>\w+)(?P=quote)(?P<rest>[^\n]*)\n"
+    r"(?P<body>.*?)\n\s*(?P=end)[ \t]*(?=\n|$)",
+    re.S,
+)
+SUBSTITUTION = re.compile(r"(?<!\\)(\$\([^)]*|`[^`]*)")
+
 OPEN, CLOSE = object(), object()
 
 
@@ -118,12 +125,7 @@ def segments(command: str, powershell: bool = False) -> list:
     """
     escape = "`" if powershell else "\\"
     separators = ";\n{}" if powershell else ";\n"
-    command = re.sub(
-        r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?\n\s*\2[ \t]*(?=\n|$)",
-        r"\3",
-        command,
-        flags=re.S,
-    )
+    command = HEREDOC.sub(r"\g<rest>", command)
     command = re.sub(r"@'\r?\n.*?\n'@", "''", command, flags=re.S)
     command = re.sub(r'@"\r?\n.*?\n"@', "''", command, flags=re.S)
 
@@ -258,6 +260,16 @@ def find_deletions(command: str, cwd, powershell: bool = False):
     `popd` are followed. Commands inside `( )` run in a subshell: they are not
     parsed and never move the tracked directory.
     """
+    # Bash runs the substitutions in a heredoc whose end word is not quoted, so
+    # backticks around a command in a commit message run that command.
+    for heredoc in () if powershell else HEREDOC.finditer(command):
+        if not heredoc["quote"] and any(
+            DELETION_SHAPE.search(m[0]) for m in SUBSTITUTION.finditer(heredoc["body"])
+        ):
+            yield (
+                "refuse",
+                "a branch deletion in a heredoc that Bash would run: quote the end word (`<<'EOF'`) if it is only text",
+            )
     here = cwd
     pushed: list = []
     depth = 0

@@ -186,9 +186,9 @@ class Credentials(GuardCase):
     def test_printing_one_from_a_shell_is_refused(self):
         self.expect("deny", "claude", "PowerShell", {"command": r"Get-Content C:\Users\s\.npmrc"})
         self.expect("deny", "claude", "Bash", {"command": "cd x && head -5 ~/.ssh/id_rsa"})
-        for command in ("cat .env", "cat ./.env.local", "tail -3 web/.env", "bash -c 'cat .env'", "cat < .env"):
+        for command in ("cat .env", "cat ./.env.local", "tail -3 web/.env", "bash -c 'cat .env'", "cat < .env", "head < ~/.ssh/id_rsa", "cat<~/.npmrc"):
             self.expect("deny", "codex", "Bash", {"command": command})
-        for command in ("git commit -m 'type credentials'", "cat .env.example", "cat .env.example > .env", "cat a.txt; cp .env.example .env"):
+        for command in ("git commit -m 'type credentials'", "cat .env.example", "cat .env.example > .env", "cat a.txt; cp .env.example .env", "sort < notes.txt", "npx wrangler secret put K < k.pem"):
             self.expect("allow", "claude", "Bash", {"command": command})
 
 
