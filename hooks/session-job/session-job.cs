@@ -126,6 +126,7 @@ static class SessionJob
                 case "attach": return Attach(args);
                 case "keep": return Keep(args, 1);
                 case "open": return Open(args);
+                case "open-here": return OpenHere(args);
                 case "list": return List(args);
                 default: return Usage();
             }
@@ -212,11 +213,21 @@ static class SessionJob
     static int Open(string[] args)
     {
         if (args.Length < 2) return Usage();
-        // cmd's `start` hands the target to its default handler, shown normally; cmd itself stays
-        // hidden. Both are outside the job, so an app that was not already running (e.g. the
-        // browser) is too.
-        string comspec = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
-        return Launch(Quote(comspec) + " /d /c start \"\" " + JoinArgs(args, 1), SW_HIDE);
+        // A second copy of this program, started outside the job, does the opening, so an app that
+        // was not already running (e.g. the browser) is outside too. Going through `cmd /c start`
+        // instead would run whatever follows an `&` in an address as a command.
+        string self = System.Reflection.Assembly.GetExecutingAssembly().Location;
+        return Launch(Quote(self) + " open-here " + JoinArgs(args, 1), SW_HIDE);
+    }
+
+    // Not for direct use: `open` runs it outside the job. No shell reads the target.
+    static int OpenHere(string[] args)
+    {
+        if (args.Length < 2) return Usage();
+        var start = new ProcessStartInfo(args[1], JoinArgs(args, 2));
+        start.UseShellExecute = true; // the default handler, shown normally
+        Process.Start(start);
+        return 0;
     }
 
     static string JoinArgs(string[] args, int start)
