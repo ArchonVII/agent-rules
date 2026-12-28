@@ -2,7 +2,9 @@
 
 A branch, local or on a remote, may be deleted only when its tip is already on
 the remote's default branch, or is (or is behind) the head of a merged pull
-request. Anything else, including "could not tell", is refused.
+request. A branch whose work never landed can still be abandoned: when its
+plain deletion is the whole command, the owner is asked. Anything else, including
+"could not tell", is refused.
 
 Why the state is checked before the command runs: a session once ran a merge
 piped into `tail`, then `;` and the cleanup. The merge failed, the pipe hid its
@@ -536,6 +538,10 @@ def pull_requests(repo, branch):
         return None, f"gh returned unreadable output: {out[:200]}"
 
 
+class NotLanded(str):
+    """Why a branch's work has not landed, once git and GitHub have both answered."""
+
+
 def landed(repo, remote, branch, tip):
     """Return None when tip has landed, else the reason it is not known to have."""
     base = default_ref(repo, remote)
@@ -557,15 +563,24 @@ def landed(repo, remote, branch, tip):
             and is_ancestor(repo, tip, head)
         ):
             return None
-    where = f"not on {base}" if base else "no default branch found to compare with"
+    if not base:
+        return "no default branch found to compare with; run `git remote set-head <remote> --auto`"
+    heads = [p.get("headRefOid") or "" for p in prs if p.get("state") == "MERGED"]
+    if not all(has_commit(repo, sha) for sha in [tip, *heads]):
+        return f"tip {tip[:SHA_LEN]} can't be compared here until its commits are fetched"
+    where = f"not on {base}"
     if prs:
         seen = ", ".join(
             f"{p.get('state', '?').lower()} PR {p.get('url', '#' + str(p.get('number')))}"
             f" (head {str(p.get('headRefOid', ''))[:SHA_LEN]})"
             for p in prs
         )
-        return f"tip {tip[:SHA_LEN]} is {where} and is not the head of a merged pull request; found {seen}"
-    return f"tip {tip[:SHA_LEN]} is {where} and no pull request has this branch as its head"
+        return NotLanded(
+            f"tip {tip[:SHA_LEN]} is {where} and is not the head of a merged pull request; found {seen}"
+        )
+    return NotLanded(
+        f"tip {tip[:SHA_LEN]} is {where} and no pull request has this branch as its head"
+    )
 
 
 def check(kind, repo, remote, branch):
@@ -646,6 +661,15 @@ def forced_removal(args, alone):
     )
 
 
+# The owner's yes covers one named branch, so only these spellings lead to the
+# question. A push can carry other refs along, and options can change its meaning.
+_NAME = r"\w[\w./-]*"
+ONE_DELETION = re.compile(
+    r"""git(?:[ ]+-C[ ]+(?:"[^"$`]+"|'[^']+'|[\w./\\:~-]+))?[ ]+"""
+    rf"(?:branch[ ]+(?:-D|--delete[ ]+--force)|push[ ]+{_NAME}[ ]+(?:--delete|-d))[ ]+{_NAME}"
+)
+
+
 def verdict(command, cwd, powershell=False):
     """None to allow, or ("deny" | "ask", reason)."""
     problems = []
@@ -665,6 +689,11 @@ def verdict(command, cwd, powershell=False):
         reason = check(kind, repo, remote, branch)
         if reason:
             where = f"on {remote}" if kind == "remote" else "(local)"
+            if ONE_DELETION.fullmatch(command.strip()) and isinstance(reason, NotLanded):
+                return "ask", (
+                    f"Abandon the unmerged work on branch '{branch}' {where} and delete it? "
+                    f"The {reason}."
+                )
             problems.append(f"deleting branch '{branch}' {where}: {reason}")
     if not problems:
         return None
@@ -674,7 +703,8 @@ def verdict(command, cwd, powershell=False):
         + [
             "Run a merge as its own command and confirm it, e.g. "
             "`gh pr view <number> --json state,headRefOid` reads MERGED with the branch's tip; "
-            "then delete in a separate command. If work is to be abandoned, leave the branch "
-            "and ask the owner."
+            "then delete in a separate command. To abandon unmerged work, run "
+            "`git branch -D <name>` or `git push <remote> --delete <name>` as the whole "
+            "command, and the owner is asked."
         ]
     )
