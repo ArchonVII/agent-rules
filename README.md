@@ -4,7 +4,7 @@ One set of rules, skills, agents and safety hooks for Claude, Codex and Antigrav
 
 | Folder | What it holds | Installed in |
 |---|---|---|
-| `global/` | The shared rules, and the short extra file Claude and Antigravity each need. `cloud-notes.md` is for cloud sessions and is not installed on a PC | `~/.agents`, `~/.claude`, `~/.codex`, `~/.gemini` |
+| `global/` | The shared rules, and the short extra file Claude and Antigravity each need. `cloud-notes.md` is for cloud sessions and never installed on a PC | `~/.agents`, `~/.claude`, `~/.codex`, `~/.gemini` |
 | `skills/` | Instructions an agent loads when the task calls for them | `~/.agents/skills` for Codex and Antigravity, `~/.claude/skills` for Claude |
 | `agents/` | Three helper agents, written once and turned into each app's format | each app's agents folder |
 | `hooks/` | A guard that refuses harmful commands, and a program that ends a session's leftover processes on Windows | `~/.agents/hooks` |
@@ -26,6 +26,10 @@ python agentrules.py new-repo PATH      write a starter AGENTS.md there
 Two files stay private and are never committed: `~/.agents/machine-notes.md` and `~/.claude/pii-identifiers.txt`, one regular expression per line for each address the guard must keep on the machine. Without the second one the guard refuses every web search.
 
 The `playwright-cli` skill comes from its maker: run `playwright-cli install --skills`.
+
+## Cloud sessions
+
+A Claude cloud session has none of the PC's files. Paste `cloud-setup.sh` into the cloud environment's setup script, and each new machine downloads this repo's `main` and gets the rules with `cloud-notes.md`, the skills that don't need the PC, and the three agents. It gets no hooks. The download needs no login, so it works only while this repo is public. If it fails, the session is told to say so.
 
 ## What the guard does
 
