@@ -5,7 +5,7 @@
   python agentrules.py install --apply    change it, keeping a backup
   python agentrules.py check [REPO ...]   compare installed files with this repo
   python agentrules.py new-repo PATH      write a starter AGENTS.md there
-  python agentrules.py cloud              set up a cloud session; cloud-setup.sh runs it
+  python agentrules.py cloud [refresh]    set up a cloud session; cloud-rules.sh runs it
 
 `install` writes only what this repo owns. In the apps' settings files it adds or
 replaces its own hook entries and leaves every other entry alone. `check` reports
@@ -32,6 +32,11 @@ MAX_BYTES = 16_000
 GUARD_TIMEOUT = 60
 # Skills that need a program on the owner's PC.
 PC_ONLY = {"decisions-api"}
+CLOUD_SCRIPT = ".agents/hooks/cloud-rules.sh"
+REFRESHED = (
+    "The owner's shared rules changed after this machine was built. This is the current "
+    "version. It replaces what you loaded from ~/.claude/CLAUDE.md.\n\n"
+)
 CSC = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 OURS = re.compile(r"[\\/]\.agents[\\/](hooks|bin)[\\/]")
 
@@ -130,7 +135,7 @@ def wanted():
 
 
 def wanted_in_cloud():
-    """What a Claude cloud session gets. No hooks: its machine is thrown away, and
+    """What a Claude cloud session gets. No guard: its machine is thrown away, and
     the guard would refuse web lookups there without the PC's private list."""
     def text(name):
         return read(os.path.join(ROOT, "global", name)).decode("utf-8")
@@ -143,6 +148,7 @@ def wanted_in_cloud():
         parts = path.split("/")
         if parts[0] == ".claude" and parts[1] in ("skills", "agents") and parts[2] not in PC_ONLY:
             out[path] = data
+    out[CLOUD_SCRIPT] = read(os.path.join(ROOT, "cloud-rules.sh"))
     return out
 
 
@@ -452,13 +458,34 @@ def new_repo(path):
     return 0
 
 
-def cloud(home):
+def cloud(home, refresh):
     if WINDOWS:
         raise Stop("This is for a cloud session. On the PC, use install.")
     files = wanted_in_cloud()
+    settings = os.path.join(home, ".claude", "settings.json")
+    hook = {
+        "type": "command",
+        "command": f'bash "{home}/{CLOUD_SCRIPT}" refresh',
+        "timeout": 30,  # seconds; the session waits for it, and starts without it after that
+    }
+    events = {"SessionStart": [{"matcher": "startup|resume", "hooks": [hook]}]}
+    new = merged(".claude/settings.json", load_settings(settings), events)
+    files[".claude/settings.json"] = (json.dumps(new, indent=2) + "\n").encode("utf-8")
+
+    changed = []
     for path, data in files.items():
-        write(os.path.join(home, path), data)
-    print(f"Wrote {len(files)} files under {home}")
+        full = os.path.join(home, path)
+        if not os.path.exists(full) or read(full) != data:
+            write(full, data)
+            changed.append(path)
+    if not refresh:
+        print(f"Wrote {len(changed)} files under {home}")
+    elif changed:
+        # Claude may have read the old files before this hook ran.
+        out = {"hookEventName": "SessionStart", "reloadSkills": True}
+        if ".claude/CLAUDE.md" in changed:
+            out["additionalContext"] = REFRESHED + files[".claude/CLAUDE.md"].decode("utf-8")
+        print(json.dumps({"hookSpecificOutput": out}))
     return 0
 
 
@@ -469,7 +496,7 @@ def main(argv=None):
     commands.add_parser("install").add_argument("--apply", action="store_true")
     commands.add_parser("check").add_argument("repos", nargs="*", metavar="REPO")
     commands.add_parser("new-repo").add_argument("path", metavar="PATH")
-    commands.add_parser("cloud")
+    commands.add_parser("cloud").add_argument("refresh", nargs="?", choices=["refresh"])
     args = parser.parse_args(argv)
     home = os.path.abspath(args.home)
     try:
@@ -478,7 +505,7 @@ def main(argv=None):
         if args.command == "check":
             return check(home, args.repos)
         if args.command == "cloud":
-            return cloud(home)
+            return cloud(home, args.refresh)
         return new_repo(args.path)
     except Stop as e:
         print(e, file=sys.stderr)
