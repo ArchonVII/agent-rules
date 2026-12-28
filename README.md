@@ -29,7 +29,7 @@ The `playwright-cli` skill comes from its maker: run `playwright-cli install --s
 
 ## Cloud sessions
 
-A Claude cloud session has none of the PC's files. Paste `cloud-setup.sh` into the cloud environment's setup script, and each new machine downloads this repo's `main` and gets the rules with `cloud-notes.md`, the skills that don't need the PC, and the three agents. It gets no hooks. The download needs no login, so it works only while this repo is public. If it fails, the session is told to say so.
+A Claude cloud session has none of the PC's files. Paste `cloud-setup.sh` into the cloud environment's setup script, and each new machine downloads the files named in `cloud-files.txt` from this repo's `main` and gets the rules with `cloud-notes.md`, the skills that don't need the PC, and the three agents. It gets no hooks. The download needs no login, so it works only while this repo is public. If it fails, the session is told to say so. A test fails when a new file is missing from the list.
 
 ## What the guard does
 
