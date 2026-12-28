@@ -563,7 +563,12 @@ def landed(repo, remote, branch, tip):
             and is_ancestor(repo, tip, head)
         ):
             return None
-    where = f"not on {base}" if base else "no default branch found to compare with"
+    if not base:
+        return "no default branch found to compare with; run `git remote set-head <remote> --auto`"
+    heads = [p.get("headRefOid") or "" for p in prs if p.get("state") == "MERGED"]
+    if not all(has_commit(repo, sha) for sha in [tip, *heads]):
+        return f"tip {tip[:SHA_LEN]} can't be compared here until its commits are fetched"
+    where = f"not on {base}"
     if prs:
         seen = ", ".join(
             f"{p.get('state', '?').lower()} PR {p.get('url', '#' + str(p.get('number')))}"
