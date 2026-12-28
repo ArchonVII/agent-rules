@@ -10,10 +10,9 @@ export url=${AGENT_RULES_URL:-https://raw.githubusercontent.com/ArchonVII/agent-
 tmp=$(mktemp -d)
 get() { curl -fsSL --retry 3 --max-time 60 --create-dirs "$url/$1" -o "$1"; }
 export -f get
-if ! (set -eo pipefail
-  cd "$tmp"
-  get cloud-files.txt
-  xargs -P 8 -I '{}' bash -c 'get "$1"' _ '{}' < cloud-files.txt
+if ! (cd "$tmp" &&
+  get cloud-files.txt &&
+  xargs -P 8 -I '{}' bash -c 'get "$1"' _ '{}' < cloud-files.txt &&
   python3 agentrules.py cloud); then
   mkdir -p ~/.claude
   echo "The owner's shared rules failed to load when this machine was built." \
