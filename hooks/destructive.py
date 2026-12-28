@@ -118,11 +118,11 @@ CHECKS = [
         _p(r"TRUNCATE\s+TABLE\b"),
         "TRUNCATE permanently removes all rows.",
     ),
-    # A `;` directly after the table name is the whole-table delete; a WHERE clause
-    # puts something between them. The statement is often quoted inside a client
-    # invocation, so it need not end the command.
+    # A statement that ends directly after the table name empties the table; a
+    # WHERE clause puts something between them. A line break is no end, since the
+    # WHERE may follow on the next line.
     (
-        _p(r"DELETE\s+FROM\s+[^\s;]+\s*;"),
+        _p(r"DELETE\s+FROM\s+[^\s;\"')]+\s*[;\"')]"),
         "DELETE without WHERE clause removes all rows.",
     ),
     # System-level danger

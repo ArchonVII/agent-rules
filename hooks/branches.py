@@ -356,8 +356,8 @@ def git_deletions(repo, args, powershell=False):
         targets = branch_targets(rest)
     elif sub == "push":
         targets = yield from push_targets(rest)
-    elif sub == "update-ref" and rest[:1] in (["-d"], ["--delete"]):
-        ref = rest[1] if len(rest) > 1 else ""
+    elif sub == "update-ref" and ("-d" in rest or "--delete" in rest):
+        ref = next((a for a in rest if a.startswith("refs/heads/")), "")
         targets = (
             [("local", None, ref[len("refs/heads/") :])]
             if ref.startswith("refs/heads/")

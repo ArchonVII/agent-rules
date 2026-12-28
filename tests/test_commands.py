@@ -104,9 +104,15 @@ class Commands(unittest.TestCase):
             refused=(
                 'psql -c "DROP TABLE users"',
                 'psql -c "DELETE FROM users;" && echo done',
+                'psql -c "DELETE FROM users"',
+                """python -c "db.execute('DELETE FROM users')\"""",
                 "dd if=/dev/zero of=/dev/sda",
             ),
-            allowed=('psql -c "DELETE FROM users WHERE id = 1;"',),
+            allowed=(
+                'psql -c "DELETE FROM users WHERE id = 1;"',
+                'psql -c "DELETE FROM users WHERE id = 1"',
+                'psql -c "DELETE FROM users\nWHERE id = 1"',
+            ),
         )
 
     def test_option_order_does_not_matter(self):

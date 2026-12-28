@@ -146,6 +146,7 @@ class Parsing(unittest.TestCase):
             "git branch --delete --force feat": ("local", None, "feat"),
             "git -C /c/r branch -D feat": ("local", None, "feat"),
             "git update-ref -d refs/heads/feat": ("local", None, "feat"),
+            "git update-ref --no-deref -m why -d refs/heads/feat": ("local", None, "feat"),
             "Set-Location C:/r; git branch -D feat": ("local", None, "feat"),
         }
         for cmd, (kind, remote, branch) in cases.items():
