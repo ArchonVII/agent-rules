@@ -2,7 +2,9 @@
 
 A branch, local or on a remote, may be deleted only when its tip is already on
 the remote's default branch, or is (or is behind) the head of a merged pull
-request. Anything else, including "could not tell", is refused.
+request. A branch whose work never landed can still be abandoned: when its
+deletion is the whole command, the owner is asked. Anything else, including
+"could not tell", is refused.
 
 Why the state is checked before the command runs: a session once ran a merge
 piped into `tail`, then `;` and the cleanup. The merge failed, the pipe hid its
@@ -536,6 +538,10 @@ def pull_requests(repo, branch):
         return None, f"gh returned unreadable output: {out[:200]}"
 
 
+class NotLanded(str):
+    """Why a branch's work has not landed, once git and GitHub have both answered."""
+
+
 def landed(repo, remote, branch, tip):
     """Return None when tip has landed, else the reason it is not known to have."""
     base = default_ref(repo, remote)
@@ -564,8 +570,12 @@ def landed(repo, remote, branch, tip):
             f" (head {str(p.get('headRefOid', ''))[:SHA_LEN]})"
             for p in prs
         )
-        return f"tip {tip[:SHA_LEN]} is {where} and is not the head of a merged pull request; found {seen}"
-    return f"tip {tip[:SHA_LEN]} is {where} and no pull request has this branch as its head"
+        return NotLanded(
+            f"tip {tip[:SHA_LEN]} is {where} and is not the head of a merged pull request; found {seen}"
+        )
+    return NotLanded(
+        f"tip {tip[:SHA_LEN]} is {where} and no pull request has this branch as its head"
+    )
 
 
 def check(kind, repo, remote, branch):
@@ -649,14 +659,14 @@ def forced_removal(args, alone):
 def verdict(command, cwd, powershell=False):
     """None to allow, or ("deny" | "ask", reason)."""
     problems = []
-    for item in find_deletions(command, cwd, powershell):
+    items = list(find_deletions(command, cwd, powershell))
+    alone = len(items) == 1 and len(segments(command, powershell)) == 1
+    for item in items:
         if item[0] == "refuse":
             problems.append(item[1])
             continue
         if item[0] == "worktree":
-            answer, reason = forced_removal(
-                item[1], alone=len(segments(command, powershell)) == 1
-            )
+            answer, reason = forced_removal(item[1], alone)
             if answer == "ask":
                 return "ask", reason
             problems.append(reason)
@@ -665,6 +675,11 @@ def verdict(command, cwd, powershell=False):
         reason = check(kind, repo, remote, branch)
         if reason:
             where = f"on {remote}" if kind == "remote" else "(local)"
+            if alone and isinstance(reason, NotLanded):
+                return "ask", (
+                    f"Abandon the unmerged work on branch '{branch}' {where} and delete it? "
+                    f"The {reason}."
+                )
             problems.append(f"deleting branch '{branch}' {where}: {reason}")
     if not problems:
         return None
@@ -674,7 +689,7 @@ def verdict(command, cwd, powershell=False):
         + [
             "Run a merge as its own command and confirm it, e.g. "
             "`gh pr view <number> --json state,headRefOid` reads MERGED with the branch's tip; "
-            "then delete in a separate command. If work is to be abandoned, leave the branch "
-            "and ask the owner."
+            "then delete in a separate command. To abandon unmerged work, run the deletion "
+            "of that one branch as the whole command, and the owner is asked."
         ]
     )

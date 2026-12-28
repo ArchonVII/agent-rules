@@ -323,6 +323,36 @@ class Decisions(Fixture):
         self.feature(push=False)
         self.assertEqual(len(self.decide("git branch -D feat")), 1)
 
+    def test_abandoning_unmerged_work_asks_the_owner(self):
+        tip = self.feature()
+        for command, where in (
+            ("git branch -D feat", "(local)"),
+            ("git push origin --delete feat", "on origin"),
+        ):
+            with self.subTest(command=command):
+                answer, reason = M.verdict(command, self.repo)
+                self.assertEqual(answer, "ask")
+                self.assertIn(f"'feat' {where}", reason)
+                self.assertIn(tip[: M.SHA_LEN], reason)
+
+    def test_the_owner_is_asked_about_one_branch_and_nothing_else(self):
+        self.feature()
+        self.feature("other")
+        for command in (
+            "git branch -D feat other",
+            "git branch -D feat && git push origin --delete feat",
+            "gh pr merge 1 --squash; git push origin --delete feat",
+            "git push origin --delete feat | tail -1",
+            "git branch -D missing",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(M.verdict(command, self.repo)[0], "deny")
+
+    def test_the_owner_is_not_asked_when_github_did_not_answer(self):
+        self.feature()
+        M.pull_requests = lambda repo, branch: (None, "gh: not logged in")
+        self.assertEqual(M.verdict("git branch -D feat", self.repo)[0], "deny")
+
     def test_squash_merged_branch_can_be_deleted_locally_and_remotely(self):
         tip = self.feature()
         self.squash_merge("feat", tip)

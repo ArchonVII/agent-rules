@@ -36,7 +36,7 @@ A Claude cloud session has none of the PC's files. Paste `cloud-setup.sh` into t
 It runs before a tool call and refuses:
 
 - deleting a drive, the home folder or the current folder
-- force-pushing or deleting the main branch, and deleting any branch whose work has not been merged
+- force-pushing or deleting the main branch, and deleting any branch whose work has not been merged (when that is the whole command, Claude and Antigravity ask you instead)
 - staging every change at once (`git add .`, `git add -u`, `git commit -a`)
 - dropping or emptying database tables, and a few commands that wipe disks
 - reading key and credential files, including `.env` (the example copies are fine)
