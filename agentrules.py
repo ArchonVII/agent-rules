@@ -5,6 +5,7 @@
   python agentrules.py install --apply    change it, keeping a backup
   python agentrules.py check [REPO ...]   compare installed files with this repo
   python agentrules.py new-repo PATH      write a starter AGENTS.md there
+  python agentrules.py cloud              set up a cloud session; cloud-setup.sh runs it
 
 `install` writes only what this repo owns. In the apps' settings files it adds or
 replaces its own hook entries and leaves every other entry alone. `check` reports
@@ -29,6 +30,8 @@ MAX_BYTES = 16_000
 # Seconds. Above the 40 the guard gives its own network lookups, because a hook
 # that times out lets the command through in Codex and Antigravity.
 GUARD_TIMEOUT = 60
+# Skills that need a program on the owner's PC.
+PC_ONLY = {"decisions-api"}
 CSC = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 OURS = re.compile(r"[\\/]\.agents[\\/](hooks|bin)[\\/]")
 
@@ -123,6 +126,23 @@ def wanted():
             out[target] = text.encode("utf-8")
     for path in files_under("hooks"):
         out[f".agents/{path}"] = read(os.path.join(ROOT, path))
+    return out
+
+
+def wanted_in_cloud():
+    """What a Claude cloud session gets. No hooks: its machine is thrown away, and
+    the guard would refuse web lookups there without the PC's private list."""
+    def text(name):
+        return read(os.path.join(ROOT, "global", name)).decode("utf-8")
+
+    # One file, because the imports in CLAUDE.md name files that are only on a PC.
+    claude = "\n".join(line for line in text("CLAUDE.md").splitlines() if not line.startswith("@"))
+    rules = [part.strip() for part in (text("AGENTS.md"), claude, text("cloud-notes.md"))]
+    out = {".claude/CLAUDE.md": ("\n\n".join(rules) + "\n").encode("utf-8")}
+    for path, data in wanted().items():
+        parts = path.split("/")
+        if parts[0] == ".claude" and parts[1] in ("skills", "agents") and parts[2] not in PC_ONLY:
+            out[path] = data
     return out
 
 
@@ -432,6 +452,16 @@ def new_repo(path):
     return 0
 
 
+def cloud(home):
+    if WINDOWS:
+        raise Stop("This is for a cloud session. On the PC, use install.")
+    files = wanted_in_cloud()
+    for path, data in files.items():
+        write(os.path.join(home, path), data)
+    print(f"Wrote {len(files)} files under {home}")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("--home", default=os.path.expanduser("~"), help="home folder to work on")
@@ -439,6 +469,7 @@ def main(argv=None):
     commands.add_parser("install").add_argument("--apply", action="store_true")
     commands.add_parser("check").add_argument("repos", nargs="*", metavar="REPO")
     commands.add_parser("new-repo").add_argument("path", metavar="PATH")
+    commands.add_parser("cloud")
     args = parser.parse_args(argv)
     home = os.path.abspath(args.home)
     try:
@@ -446,6 +477,8 @@ def main(argv=None):
             return install(home, args.apply)
         if args.command == "check":
             return check(home, args.repos)
+        if args.command == "cloud":
+            return cloud(home)
         return new_repo(args.path)
     except Stop as e:
         print(e, file=sys.stderr)
