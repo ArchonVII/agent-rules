@@ -6,6 +6,7 @@ the same file under many spellings. Any reading that matches is refused.
 
 import ntpath
 import os
+import re
 
 from branches import program, segments
 
@@ -15,6 +16,9 @@ TOKEN_FILES = {
     ".pypirc": "PyPI credentials (.pypirc)",
     ".netrc": "Network credentials (.netrc)",
 }
+# Settings files that hold a project's keys; the example copies hold none.
+ENV_FILE = re.compile(r"(.*\.env|\.env\..+|\.dev\.vars(\..+)?)")
+ENV_EXAMPLE = re.compile(r".*\.(example|sample|template|dist)")
 # Programs that print a file. Codex has no read tool, so its reads come this way.
 PRINTERS = {
     "bat",
@@ -80,6 +84,8 @@ def rule_for(p):
         return "GCP application default credentials"
     if base in TOKEN_FILES:
         return TOKEN_FILES[base]
+    if ENV_FILE.fullmatch(base) and not ENV_EXAMPLE.fullmatch(base):
+        return "project settings file that can hold keys"
     if p.endswith("/.docker/config.json"):
         return "Docker auth config"
     return None

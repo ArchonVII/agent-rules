@@ -154,13 +154,17 @@ class Credentials(GuardCase):
             r"C:\Users\someone\.ssh\ID_RSA",
             r"C:\Users\someone\.docker\config.json",
             r"C:\keys\server.pem",
+            "C:/p/.env",
+            r"C:\p\.env.production",
+            "C:/p/app.env",
+            "C:/p/.dev.vars",
             "C:/Users/s/x/../.aws/credentials",
             r"C:\Users\someone\.ssh\id_rsa::$DATA",
             "C:/keys/container.txt:private.key",
         ):
             self.expect("deny", "claude", "Read", {"file_path": path})
             self.expect("deny", "antigravity", "read_file", {"Path": path})
-        for path in ("C:/p/credentials.md", "C:/p/key.md", "C:/p/id_rsa_notes.md"):
+        for path in ("C:/p/credentials.md", "C:/p/key.md", "C:/p/id_rsa_notes.md", "C:/p/.env.example", "C:/p/env.py"):
             self.expect("allow", "claude", "Read", {"file_path": path})
 
     @unittest.skipUnless(os.name == "nt", "Windows' own path rules")
@@ -182,7 +186,10 @@ class Credentials(GuardCase):
     def test_printing_one_from_a_shell_is_refused(self):
         self.expect("deny", "claude", "PowerShell", {"command": r"Get-Content C:\Users\s\.npmrc"})
         self.expect("deny", "claude", "Bash", {"command": "cd x && head -5 ~/.ssh/id_rsa"})
-        self.expect("allow", "claude", "Bash", {"command": "git commit -m 'type credentials'"})
+        for command in ("cat .env", "cat ./.env.local", "tail -3 web/.env", "bash -c 'cat .env'", "cat < .env"):
+            self.expect("deny", "codex", "Bash", {"command": command})
+        for command in ("git commit -m 'type credentials'", "cat .env.example", "cat .env.example > .env", "cat a.txt; cp .env.example .env"):
+            self.expect("allow", "claude", "Bash", {"command": command})
 
 
 class CodexModel(GuardCase):

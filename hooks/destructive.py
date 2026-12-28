@@ -163,8 +163,15 @@ CHECKS_CREDENTIALS = [
         "Reading potential private key file.",
     ),
     (
-        _p(r"cat\s+.*\b(\.env\.\w+|\.env|credentials|\.npmrc|\.pypirc|\.netrc)\b"),
+        _p(r"cat\s+.*\b(credentials|\.npmrc|\.pypirc|\.netrc)\b"),
         "Reading potential credential/secret file.",
+    ),
+    # No `>` before the name: `cat > .env` writes it.
+    (
+        _p(
+            r"""\bcat\s([^;&|>]*[\s/\\"'<])?(\.env(\.(?!(example|sample|template|dist)\b)\w+)?|\.dev\.vars)(?![\w.-])"""
+        ),
+        "Reading a project settings file that can hold keys.",
     ),
     (
         _p(r"cat\s+.*\.aws/credentials\b"),

@@ -33,9 +33,9 @@ It runs before a tool call and refuses:
 
 - deleting a drive, the home folder or the current folder
 - force-pushing or deleting the main branch, and deleting any branch whose work has not been merged
-- `git add` of everything at once
+- staging every change at once (`git add .`, `git add -u`, `git commit -a`)
 - dropping or emptying database tables, and a few commands that wipe disks
-- reading key and credential files
+- reading key and credential files, including `.env` (the example copies are fine)
 - sending a listed personal address off the machine
 
 Forcing the removal of a Git worktree asks the owner in Claude and Antigravity. Codex can't ask from a hook, so there it is refused.
