@@ -60,6 +60,17 @@ class SessionJob(unittest.TestCase):
         self.assertTrue(self.leftover_survives(attach=False), "it must outlive an ordinary session")
         self.assertFalse(self.leftover_survives(attach=True))
 
+    def test_open_passes_an_ampersand_on(self):
+        done = os.path.join(os.path.dirname(self.exe), "done.txt")
+        write = "import sys; open(sys.argv[1], 'w').write(sys.argv[2])"
+        subprocess.run([self.exe, "open", sys.executable, "-c", write, done, "?a=1&b=2"], check=True)
+        text = ""
+        for _ in range(40):
+            if os.path.exists(done) and (text := open(done).read()):
+                break
+            time.sleep(0.5)
+        self.assertEqual(text, "?a=1&b=2")
+
 
 if __name__ == "__main__":
     unittest.main()

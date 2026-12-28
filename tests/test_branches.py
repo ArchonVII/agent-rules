@@ -138,6 +138,16 @@ class Parsing(unittest.TestCase):
                 cmd = f"git commit -F - <<EOF\n{body}\nEOF\ngit log -1"
                 self.assertEqual([f[0] for f in M.find_deletions(cmd, "C:/r")], kinds)
 
+    def test_a_double_quoted_here_string_runs_its_substitutions(self):
+        for quote, body, kinds in (
+            ('"', "$(git branch -D feat)", ["refuse"]),
+            ('"', "docs: explain `git branch -D feat`", []),
+            ("'", "$(git branch -D feat)", []),
+        ):
+            with self.subTest(quote=quote, body=body):
+                cmd = f"gh pr create --body @{quote}\n{body}\n{quote}@"
+                self.assertEqual([f[0] for f in M.find_deletions(cmd, "C:/r", True)], kinds)
+
     def test_spellings_of_a_deletion(self):
         cases = {
             "git push origin :feat": ("remote", "origin", "feat"),

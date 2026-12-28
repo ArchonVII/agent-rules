@@ -93,6 +93,7 @@ HEREDOC = re.compile(
     r"(?P<body>.*?)\n\s*(?P=end)[ \t]*(?=\n|$)",
     re.S,
 )
+HERE_STRING = re.compile(r"@(?P<quote>['\"])\r?\n(?P<body>.*?)\n(?P=quote)@", re.S)
 SUBSTITUTION = re.compile(r"(?<!\\)(\$\([^)]*|`[^`]*)")
 
 OPEN, CLOSE = object(), object()
@@ -126,8 +127,7 @@ def segments(command: str, powershell: bool = False) -> list:
     escape = "`" if powershell else "\\"
     separators = ";\n{}" if powershell else ";\n"
     command = HEREDOC.sub(r"\g<rest>", command)
-    command = re.sub(r"@'\r?\n.*?\n'@", "''", command, flags=re.S)
-    command = re.sub(r'@"\r?\n.*?\n"@', "''", command, flags=re.S)
+    command = HERE_STRING.sub("''", command)
 
     out: list = []
     words: list[str] = []
@@ -260,16 +260,18 @@ def find_deletions(command: str, cwd, powershell: bool = False):
     `popd` are followed. Commands inside `( )` run in a subshell: they are not
     parsed and never move the tracked directory.
     """
-    # Bash runs the substitutions in a heredoc whose end word is not quoted, so
-    # backticks around a command in a commit message run that command.
-    for heredoc in () if powershell else HEREDOC.finditer(command):
-        if not heredoc["quote"] and any(
-            DELETION_SHAPE.search(m[0]) for m in SUBSTITUTION.finditer(heredoc["body"])
-        ):
-            yield (
-                "refuse",
-                "a branch deletion in a heredoc that Bash would run: quote the end word (`<<'EOF'`) if it is only text",
-            )
+    # The shell runs the substitutions in a heredoc whose end word is not quoted
+    # and in a double-quoted here-string. In Bash that includes backticks around a
+    # command in a commit message.
+    if powershell:
+        texts = [m["body"].replace("`", "") for m in HERE_STRING.finditer(command) if m["quote"] == '"']
+        advice = "use `@'` and `'@`"
+    else:
+        texts = [m["body"] for m in HEREDOC.finditer(command) if not m["quote"]]
+        advice = "quote the end word (`<<'EOF'`)"
+    for text in texts:
+        if any(DELETION_SHAPE.search(m[0]) for m in SUBSTITUTION.finditer(text)):
+            yield ("refuse", f"a branch deletion in quoted text that the shell would run: {advice} if it is only text")
     here = cwd
     pushed: list = []
     depth = 0
