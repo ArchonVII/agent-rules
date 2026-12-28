@@ -3,7 +3,7 @@
 A branch, local or on a remote, may be deleted only when its tip is already on
 the remote's default branch, or is (or is behind) the head of a merged pull
 request. A branch whose work never landed can still be abandoned: when its
-deletion is the whole command, the owner is asked. Anything else, including
+plain deletion is the whole command, the owner is asked. Anything else, including
 "could not tell", is refused.
 
 Why the state is checked before the command runs: a session once ran a merge
@@ -661,17 +661,26 @@ def forced_removal(args, alone):
     )
 
 
+# The owner's yes covers one named branch, so only these spellings lead to the
+# question. A push can carry other refs along, and options can change its meaning.
+_NAME = r"\w[\w./-]*"
+ONE_DELETION = re.compile(
+    r"""git(?:[ ]+-C[ ]+(?:"[^"$`]+"|'[^']+'|[\w./\\:~-]+))?[ ]+"""
+    rf"(?:branch[ ]+(?:-D|--delete[ ]+--force)|push[ ]+{_NAME}[ ]+(?:--delete|-d))[ ]+{_NAME}"
+)
+
+
 def verdict(command, cwd, powershell=False):
     """None to allow, or ("deny" | "ask", reason)."""
     problems = []
-    items = list(find_deletions(command, cwd, powershell))
-    alone = len(items) == 1 and len(segments(command, powershell)) == 1
-    for item in items:
+    for item in find_deletions(command, cwd, powershell):
         if item[0] == "refuse":
             problems.append(item[1])
             continue
         if item[0] == "worktree":
-            answer, reason = forced_removal(item[1], alone)
+            answer, reason = forced_removal(
+                item[1], alone=len(segments(command, powershell)) == 1
+            )
             if answer == "ask":
                 return "ask", reason
             problems.append(reason)
@@ -680,7 +689,7 @@ def verdict(command, cwd, powershell=False):
         reason = check(kind, repo, remote, branch)
         if reason:
             where = f"on {remote}" if kind == "remote" else "(local)"
-            if alone and isinstance(reason, NotLanded):
+            if ONE_DELETION.fullmatch(command.strip()) and isinstance(reason, NotLanded):
                 return "ask", (
                     f"Abandon the unmerged work on branch '{branch}' {where} and delete it? "
                     f"The {reason}."
@@ -694,7 +703,8 @@ def verdict(command, cwd, powershell=False):
         + [
             "Run a merge as its own command and confirm it, e.g. "
             "`gh pr view <number> --json state,headRefOid` reads MERGED with the branch's tip; "
-            "then delete in a separate command. To abandon unmerged work, run the deletion "
-            "of that one branch as the whole command, and the owner is asked."
+            "then delete in a separate command. To abandon unmerged work, run "
+            "`git branch -D <name>` or `git push <remote> --delete <name>` as the whole "
+            "command, and the owner is asked."
         ]
     )

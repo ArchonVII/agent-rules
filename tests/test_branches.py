@@ -328,6 +328,7 @@ class Decisions(Fixture):
         for command, where in (
             ("git branch -D feat", "(local)"),
             ("git push origin --delete feat", "on origin"),
+            (f'git -C "{self.repo.replace(os.sep, "/")}" branch -D feat', "(local)"),
         ):
             with self.subTest(command=command):
                 answer, reason = M.verdict(command, self.repo)
@@ -344,6 +345,12 @@ class Decisions(Fixture):
             "gh pr merge 1 --squash; git push origin --delete feat",
             "git push origin --delete feat | tail -1",
             "git branch -D missing",
+            "git push origin :feat :refs/tags/release-1",
+            "git push origin :feat main",
+            "git push origin --delete feat refs/tags/release-1",
+            "git push --tags origin --delete feat",
+            "git branch -D feat\ngit tag -d release-1",
+            "git branch -D feat > notes.txt",
         ):
             with self.subTest(command=command):
                 self.assertEqual(M.verdict(command, self.repo)[0], "deny")
