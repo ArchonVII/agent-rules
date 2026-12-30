@@ -15,6 +15,7 @@ hooks/guard.py
 hooks/personal_data.py
 hooks/session-job/session-job.cs
 hooks/staging.py
+skills/architecture-audit/SKILL.md
 skills/decisions-api/SKILL.md
 skills/delegate-and-review/SKILL.md
 skills/deliver-pr/SKILL.md
